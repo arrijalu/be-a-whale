@@ -65,66 +65,63 @@ describe("revised Bandar oracle", () => {
 
   expect(result.actions).to.have.lengthOf(4);
 
-  // Round 1 executes at closes[0] = 100, with draws[0] = 0.
-  // Action 0: buy 500, tool 1.
-  // Fee = 400; cashAfterFee = 200000 - 400 = 199600.
-  // buyFill = min(500, 1000, 1992) = 500.
-  // inventory = 500; cash = 199600 - 500 * 100 = 149600.
-  // heat = 0 + 0 + 80 = 80; research = 0.
-  // B = 4000; K = min(1000, floor(400 * 14000 / 10000)) = 560.
-  // K' = floor(560 * (10000 - 400) / 10000) = 537.
+  // Round 1 executes at closes[0] = 100, with draws[0] = 0, so the
+  // capacity base is BASE_CAPACITY + draw = 100. Current economy
+  // (rebalance 2026-12-11): tool fees 300/400/200/300/200/400, sells
+  // execute at 102% of the close, capacity capped at 700, heat penalty
+  // 5 bps per heat point. Immediate boost accumulates across the round
+  // (roundBoost), so later actions keep earlier tools' boost.
+  // Action 0: buy 500, tool 1 (fee 300, immediate 4000, heat 80).
+  // buyFill = min(500, 1000, floor(199700 / 100)) = 500.
+  // inventory = 500; cash = 200000 - 300 - 500 * 100 = 149700.
+  // K = min(700, floor(100 * 14000 / 10000)) = 140.
+  // K' = floor(140 * (10000 - 5 * 80) / 10000) = 134.
   expect(result.actions[0].snapshot).to.include({
     inventory: 500n,
-    cash: 149600n,
+    cash: 149700n,
     heat: 80n,
     research: 0n,
-    retailCapacity: 537n,
+    retailCapacity: 134n,
   });
 
-  // Action 1: sell 500, tool 0; fee = 0; B = 0.
+  // Action 1: sell 500, tool 0; fee = 0. Round boost still carries
+  // tool 1's 4000, so capacity is unchanged at 134.
   // Pre-action inventory 500 is below the 1000 position-heat threshold.
-  // heat = 80 + 0 + 0 = 80.
-  // K = 400; K' = floor(400 * 9600 / 10000) = 384.
-  // sellFill = min(500, 1000, 500, 384) = 384.
-  // inventory = 500 - 384 = 116.
-  // cash = 149600 + 384 * 100 = 188000.
+  // sellFill = min(500, 1000, 500, 134) = 134.
+  // inventory = 500 - 134 = 366.
+  // Proceeds at 102% of 100: cash = 149700 + 134 * 102 = 163368.
   expect(result.actions[1].snapshot).to.include({
-    inventory: 116n,
-    cash: 188000n,
+    inventory: 366n,
+    cash: 163368n,
     heat: 80n,
     research: 0n,
-    retailCapacity: 384n,
+    retailCapacity: 134n,
   });
 
   // Action 2: neutral trade, tool 1 again; no fills.
-  // Fee = 400; cashAfterFee = 188000 - 400 = 187600.
-  // Pre-action inventory 116 contributes zero position heat.
-  // inventory = 116; cash = 187600; heat = 80 + 0 + 80 = 160.
-  // B = 4000; K = min(1000, floor(400 * 14000 / 10000)) = 560.
-  // K' = floor(560 * (10000 - 800) / 10000) = 515.
+  // Fee = 300; cash = 163368 - 300 = 163068; heat = 80 + 80 = 160.
+  // Round boost = 4000 + 4000 = 8000.
+  // K = min(700, floor(100 * 18000 / 10000)) = 180.
+  // K' = floor(180 * (10000 - 5 * 160) / 10000) = 165.
   expect(result.actions[2].snapshot).to.include({
-    inventory: 116n,
-    cash: 187600n,
+    inventory: 366n,
+    cash: 163068n,
     heat: 160n,
     research: 0n,
-    retailCapacity: 515n,
+    retailCapacity: 165n,
   });
 
-  // Action 3: neutral trade, tool 4; no fills.
-  // Fee = 500; cashAfterFee = 187600 - 500 = 187100.
-  // Pre-action inventory 116 contributes zero position heat.
-  // inventory = 116; cash = 187100.
-  // heat = min(1000, 160 + 0 + 100) = 260; research = 0.
-  // Tool 4 adds no immediate boost; its delayed boosts begin next round.
-  // B = 0; K = min(1000, floor(400 * 10000 / 10000)) = 400.
-  // K' = floor(400 * (10000 - 1300) / 10000) = 348.
+  // Action 3: neutral trade, tool 4 (fee 300, heat 100); no fills.
+  // cash = 163068 - 300 = 162768; heat = 160 + 100 = 260.
+  // Tool 4 adds no immediate boost; round boost stays 8000, so K = 180.
+  // K' = floor(180 * (10000 - 5 * 260) / 10000) = 156.
   const finalSnapshot = result.actions[3].snapshot;
   expect(finalSnapshot).to.include({
-    inventory: 116n,
-    cash: 187100n,
+    inventory: 366n,
+    cash: 162768n,
     heat: 260n,
     research: 0n,
-    retailCapacity: 348n,
+    retailCapacity: 156n,
   });
 
   // Completion preserves the final action's round-snapshot values.
@@ -153,7 +150,7 @@ describe("revised Bandar oracle", () => {
     delayLater: 0n,
   });
 
-  // Rumor: fee = 500, newDelay1 = 5000, newDelay2 = 5000,
+  // Rumor: fee = 300, newDelay1 = 5000, newDelay2 = 5000,
   // toolHeat = 100. Completion shifts both new boosts into the queues.
   expect(round1.state).to.include({
     cash: 199700n,
@@ -216,14 +213,15 @@ describe("revised Bandar oracle", () => {
     retailCapacity: 100n,
   });
 
-  // Second activation: research=200+200+20=420.
-  // Heat=20+20=40; heat factor=1-40/2000=0.98.
-  // Capacity=415.306...*0.98=407.000... => 407.
+  // Second activation: research = floor(200 * 11000 / 10000) + 200 = 420.
+  // Heat = 20 + 20 = 40. Capacity base = 100 + draws[0] = 100;
+  // boost = research 420, so K = floor(100 * 10420 / 10000) = 104 and
+  // K' = floor(104 * (10000 - 5 * 40) / 10000) = 101.
   expect(result.actions[1]!.snapshot).to.deep.include({
     research: 420n,
     researchRecords: 2n,
     heat: 40n,
-    retailCapacity: 407n,
+    retailCapacity: 101n,
   });
 });
 
@@ -257,26 +255,35 @@ describe("revised Bandar oracle", () => {
 
     for (const action of result.actions) {
       const a = action.accounting;
-      // Execution identity: wealthAfterExecution - wealthBefore = -fee.
-      expect(a.wealthAfterExecution - a.wealthBefore).to.equal(-a.admittedFee);
-      // Close identity: wealthAfterClose - wealthBefore = marketNet - fee.
+      // Sells execute at 102% of the execution mark (quote floored), so
+      // execution itself gains sellFill * (floor(mark * 102 / 100) - mark)
+      // on top of the fee. Round 1 mark is 100, i.e. +2 per unit sold.
+      const premium =
+        action.snapshot.sellFill *
+        ((a.executionMark * 102n) / 100n - a.executionMark);
+      // Execution identity: wealthAfterExecution - wealthBefore
+      // = premium - fee.
+      expect(a.wealthAfterExecution - a.wealthBefore).to.equal(
+        premium - a.admittedFee,
+      );
+      // Close identity: wealthAfterClose - wealthBefore
+      // = marketNet + premium - fee.
       expect(a.wealthAfterClose - a.wealthBefore).to.equal(
-        a.marketNet - a.admittedFee,
+        a.marketNet + premium - a.admittedFee,
       );
     }
   });
 
   it("applies the terminal haircut, signed profit, points, and ladder movement", () => {
-    // Positive: 200000 + floor(100*100*9000/10000)
-    // = 200000 + floor(9000)=209000; profit=9000. (90% mark, 10% haircut)
+    // Positive: 200000 + floor(100*100*9500/10000)
+    // = 200000 + 9500 = 209500; profit=9500. (95% mark, 5% haircut)
     const profit = terminalScore({ cash: 200000n, inventory: 100n }, 100n, 10n);
     expect(profit).to.deep.equal({
       finalBalance: 209500n, profit: 9500n, seasonPoints: 9500n,
       rankBefore: 10n, rankAfter: 9510n,
     });
 
-    // Loss: 199000 + floor(100*100*9000/10000)
-    // =199000+9000=208000, which is still positive; use no inventory:
+    // Loss case uses no inventory:
     // finalBalance=199000, profit=-1000, points=max(-1000,0)=0.
     const loss = terminalScore({ cash: 199000n, inventory: 0n }, 100n, 10n);
     expect(loss).to.deep.equal({
@@ -292,7 +299,7 @@ describe("revised Bandar oracle", () => {
     });
 
     expect(finalBalance({ cash: 200000n, inventory: 1n }, 25n)).to.equal(
-      // 200000 + floor(1*25*9000/10000) = 200022.
+      // 200000 + floor(1*25*9500/10000) = 200000 + 23.
       200023n,
     );
     expect(applyLadderUpdate(10n, -1000n)).to.equal(-990n);
@@ -331,7 +338,7 @@ describe("revised Bandar oracle", () => {
     });
   });
 
-  it("runs all twelve rounds with empty scripts and records one snapshot per round", () => {
+  it("runs all eight rounds with empty scripts and records one snapshot per round", () => {
     const result = runSeason(tape, new Map([["alice", []]]));
     const player = result.players.get("alice")!;
     expect(player.rounds).to.have.length(8);

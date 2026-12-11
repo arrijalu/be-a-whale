@@ -19,12 +19,13 @@ import {
 import {
   initialPlayerState,
   resolveRound,
-  completeRound,
   finalBalance,
   terminalScore,
   seasonPoints,
   applyLadderUpdate,
   fixtureSetupPlaintext,
+  crowdPenaltyFor,
+  TOOLS,
   START_CASH,
 } from "./oracle/bandarOracle";
 
@@ -47,6 +48,9 @@ describe("Bandar scripted season", function () {
     };
   }
 
+  // One action per player per round, 8 rounds (the current game length;
+  // this script previously carried 12 rounds from the pre-rebalance
+  // design and could never finish against the 8-round contract).
   const script = [
     { alice: [2000, 0], bob: [2000, 5] },
     { alice: [2000, 4], bob: [1500, 5] },
@@ -56,10 +60,6 @@ describe("Bandar scripted season", function () {
     { alice: [0, 3], bob: [0, 6] },
     { alice: [0, 6], bob: [2000, 3] },
     { alice: [2000, 5], bob: [0, 1] },
-    { alice: [0, 4], bob: [1000, 5] },
-    { alice: [1000, 0], bob: null },
-    { alice: [2000, 255], bob: [0, 2] },
-    { alice: [0, 5], bob: [2000, 6] },
   ] as const;
 
   function expectState(
@@ -80,6 +80,7 @@ describe("Bandar scripted season", function () {
       "delayLater",
       "lockedTrade",
       "lockedTool",
+      "crowdPenalty",
     ];
   
     expect(actual, context).to.be.an("object");
@@ -93,7 +94,7 @@ describe("Bandar scripted season", function () {
     }
   }
 
-  it("resolves all twelve rounds and applies each terminal standing once", async function () {
+  it("resolves all eight rounds and applies each terminal standing once", async function () {
     const { game, setup, players: enrolledPlayers } = await prepared();
     const tape = fixtureSetupPlaintext();
     const players = [
@@ -112,11 +113,28 @@ describe("Bandar scripted season", function () {
     };
 
     for (let round = 0; round < script.length; round++) {
+      // Shared crowd: each action's tool immediate joins the round's
+      // pressure pool (capped at 7000); a later player's capacity is
+      // congested by half the rivals' pressure in force at submission.
+      // Alice submits first each round, so Bob faces her pressure.
+      let totalPressure = 0n;
+      const ownPressure = { alice: 0n, bob: 0n };
+      const penaltyAtAction = { alice: 0n, bob: 0n };
       for (const { player, key } of players) {
         const action = script[round][key];
-        if (action !== null) {
-          await submitActionFor(game, player, action[0], action[1]);
-        }
+        penaltyAtAction[key] = crowdPenaltyFor(
+          totalPressure, ownPressure[key],
+        );
+        await submitActionFor(game, player, action[0], action[1]);
+        const immediate = TOOLS[action[1]]?.immediate ?? 0n;
+        totalPressure =
+          totalPressure + immediate > 7000n
+            ? 7000n
+            : totalPressure + immediate;
+        ownPressure[key] =
+          ownPressure[key] + immediate > 7000n
+            ? 7000n
+            : ownPressure[key] + immediate;
       }
 
       await increaseTo((await deadlineOf(game)) + 1n);
@@ -124,14 +142,10 @@ describe("Bandar scripted season", function () {
       for (const { player, key } of players) {
         const action = script[round][key];
 
-        // Missing submissions are completed with an empty action list.
         await completeRoundFor(game, player);
-        expected[key] =
-          action === null
-            ? completeRound(expected[key], tape, round + 1).state
-            : resolveRound(expected[key], tape, round + 1, [
-                { trade: BigInt(action[0]), tool: BigInt(action[1]) },
-              ]).state;
+        expected[key] = resolveRound(expected[key], tape, round + 1, [
+          { trade: BigInt(action[0]), tool: BigInt(action[1]) },
+        ], { crowdPenalties: [penaltyAtAction[key]] }).state;
       }
 
       await lockAndRevealClose(game, round);
@@ -147,7 +161,7 @@ describe("Bandar scripted season", function () {
         expect(
           actual.record.actionCount,
           `${name}, round ${round + 1}, action count`,
-        ).to.equal(script[round][key] === null ? 0n : 1n);
+        ).to.equal(1n);
         expect(
           BigInt(actual.record.completedAt),
           `${name}, round ${round + 1}, completion timestamp`,
@@ -156,8 +170,8 @@ describe("Bandar scripted season", function () {
     }
 
     const terminal = {
-      alice: await decryptPlayerState(game, players[0].player, 11),
-      bob: await decryptPlayerState(game, players[1].player, 11),
+      alice: await decryptPlayerState(game, players[0].player, 7),
+      bob: await decryptPlayerState(game, players[1].player, 7),
     };
 
     for (const { name, key } of players) {

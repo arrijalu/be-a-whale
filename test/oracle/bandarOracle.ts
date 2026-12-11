@@ -29,7 +29,7 @@ export const POSITION_HEAT = [0n, 20n, 60n, 120n] as const;
 export const HEAT_CAPACITY_PENALTY = 5n;
 export const COLLAPSE_THRESHOLD = 9_500n;
 export const COLLAPSE_FACTOR = 5_000n;
-export const INVENTORY_MARK_FACTOR = 9_500n; // 90% mark / 10% haircut, both modes (rebalance 2026-12-11)
+export const INVENTORY_MARK_FACTOR = 9_500n; // 95% mark / 5% haircut, both modes (rebalance 2026-12-11)
 export const SIGNAL_THRESHOLDS = [350n, 700n] as const;
 export const SIGNAL_JITTER = 50n;
 export const DEFAULT_LONG_ROUNDS = [5, 0] as const;
@@ -322,6 +322,25 @@ function snapshotOf(state: ActionSnapshot): ActionSnapshot {
   };
 }
 
+// Shared crowd (BandarRankedMath._capacity): rivals' accumulated tool
+// pressure this round congests exit liquidity. Ranked penalty is half the
+// rival pressure (capped at 7000 by construction); liquidation mode uses
+// the full rival pressure (capped at 4500). Callers modelling more than
+// one player pass the penalty that applied at that action; the default 0
+// is the single-player / first-mover case.
+export const PRESSURE_LIMIT = 7_000n;
+export const LIQUIDATION_PRESSURE_LIMIT = 4_500n;
+
+export function crowdPenaltyFor(
+  totalPressure: bigint,
+  ownPressure: bigint,
+  mode: number = 0,
+): bigint {
+  const limit = mode === 1 ? LIQUIDATION_PRESSURE_LIMIT : PRESSURE_LIMIT;
+  const rival = minBig(totalPressure, limit) - minBig(ownPressure, limit);
+  return mode === 1 ? rival : rival / 2n;
+}
+
 function capacityQuote(
   tape: TapeInput,
   round: number,
@@ -329,6 +348,7 @@ function capacityQuote(
   research: bigint,
   maturedBoost: bigint,
   immediate: bigint,
+  crowdPenalty: bigint = 0n,
 ): { boost: bigint; capacityBeforeHeat: bigint; retailCapacity: bigint } {
   const boostSum = immediate + maturedBoost + research;
   const boost = minBig(20_000n, boostSum);
@@ -336,7 +356,7 @@ function capacityQuote(
   const capacityRaw = base * (10_000n + boost) / 10_000n;
   const capacityBeforeHeat = minBig(700n, capacityRaw);
   const heatPenalty = 5n * heat;
-  const heatFactor = 10_000n - heatPenalty;
+  const heatFactor = 10_000n - heatPenalty - crowdPenalty;
   const retailCapacity = capacityBeforeHeat * heatFactor / 10_000n;
 
   return { boost, capacityBeforeHeat, retailCapacity };
@@ -410,6 +430,7 @@ export function resolveAction(
   tape: TapeInput,
   round: number,
   action: ActionInput,
+  crowdPenalty: bigint = 0n,
 ): ActionResolution {
   validateTape(tape);
   assertInteger(round, 1, ROUNDS, "round");
@@ -440,7 +461,7 @@ export function resolveAction(
   );
   const quote = capacityQuote(
     tape, round, heat, research, old.maturedBoost,
-    old.roundBoost + tool.immediate,
+    old.roundBoost + tool.immediate, crowdPenalty,
   );
   const affordable = c / price;
   const buyFill = minBig(buy, BUY_CAP, affordable, FLOAT - old.inventory);
@@ -458,7 +479,7 @@ export function resolveAction(
     buyFill, sellFill, retailCapacity: quote.retailCapacity,
     heat, research, researchRecords,
     delayNow: old.delayNow, delayLater: old.delayLater,
-    lockedTrade: action.trade, lockedTool: action.tool, crowdPenalty: 0n,
+    lockedTrade: action.trade, lockedTool: action.tool, crowdPenalty,
   };
   const actionIndex = old.actionCount;
   const record: ActionRecord = {
@@ -511,6 +532,7 @@ export function completeRound(
   old: PlayerState,
   tape: TapeInput,
   round: number,
+  crowdPenalty: bigint = 0n,
 ): { state: PlayerState; snapshot: RoundSnapshot } {
   validateTape(tape);
   assertInteger(round, 1, ROUNDS, "round");
@@ -523,8 +545,20 @@ export function completeRound(
   if (initialized.activeRound !== round) throw new Error("wrong active round");
 
   // Completion shifts queues once without executing a neutral action.
+  // An inactive player's capacity is re-quoted at completion (immediate 0,
+  // current crowd penalty), matching _completeRound; an active player's
+  // snapshot keeps the last action's capacity and penalty.
+  const inactiveQuote = initialized.actionCount === 0
+    ? capacityQuote(
+        tape, round, initialized.heat, initialized.research,
+        initialized.maturedBoost, 0n, crowdPenalty,
+      )
+    : null;
   const snapshot: RoundSnapshot = {
     ...snapshotOf(initialized),
+    ...(inactiveQuote
+      ? { retailCapacity: inactiveQuote.retailCapacity, crowdPenalty }
+      : {}),
     delayNow: minBig(BOOST_LIMIT, initialized.delayLater + initialized.pendingDelay1),
     delayLater: initialized.pendingDelay2,
     actionCount: initialized.actionCount,
@@ -538,11 +572,20 @@ export function completeRound(
   return { state, snapshot };
 }
 
+export interface ResolveRoundOptions {
+  // Penalty in force at each action (rivals may act between this
+  // player's actions); missing entries default to 0.
+  readonly crowdPenalties?: readonly bigint[];
+  // Penalty in force at completion; only re-quotes an inactive round.
+  readonly completionCrowdPenalty?: bigint;
+}
+
 export function resolveRound(
   old: PlayerState,
   tape: TapeInput,
   round: number,
   inputs: RoundInput,
+  options: ResolveRoundOptions = {},
 ): RoundResolution {
   validateTape(tape);
   assertInteger(round, 1, ROUNDS, "round");
@@ -564,13 +607,17 @@ export function resolveRound(
   let state = initializedState;
   const actions: ActionResolution[] = [];
 
-  for (const input of inputs) {
-    const resolution = resolveAction(state, tape, round, input);
+  inputs.forEach((input, index) => {
+    const resolution = resolveAction(
+      state, tape, round, input, options.crowdPenalties?.[index] ?? 0n,
+    );
     actions.push(resolution);
     state = resolution.state;
-  }
+  });
 
-  const completed = completeRound(state, tape, round);
+  const completed = completeRound(
+    state, tape, round, options.completionCrowdPenalty ?? 0n,
+  );
   return { initializedState, actions, ...completed };
 }
 
