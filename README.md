@@ -10,11 +10,11 @@ game, not an investment product.
 
 | Season | Mode | Contract | Tape selection |
 | --- | --- | --- | --- |
-| **S13** | **Pool Ranked** | [`0xe2135a6850dDa422888059d12761428F9495F3ee`](https://sepolia.etherscan.io/address/0xe2135a6850dDa422888059d12761428F9495F3ee) | **Tape-pool draw: encrypted FHE draw from 8 committed candidates** |
-| S11 | Ranked | [`0xdb343189E7A924298e5F00ed08721b47416A3952`](https://sepolia.etherscan.io/address/0xdb343189E7A924298e5F00ed08721b47416A3952) | Legacy single-tape setup (pre-pool) |
-| S12 | Liquidation | [`0xBbD754247295a3bDA8F30b063BDf5bA8553fbd5F`](https://sepolia.etherscan.io/address/0xBbD754247295a3bDA8F30b063BDf5bA8553fbd5F) | Legacy single-tape setup (pre-pool) |
-| 9002 | Practice (current, via registry) | [`0x4F83744F7eE196E31B975dE3a0df5018515bEA63`](https://sepolia.etherscan.io/address/0x4F83744F7eE196E31B975dE3a0df5018515bEA63) | Tape-pool draw |
-| — | Practice registry | [`0xB402815CFB4cFBde80541f03Ad01FE00E879717b`](https://sepolia.etherscan.io/address/0xB402815CFB4cFBde80541f03Ad01FE00E879717b) | Points at the current practice season |
+| **S13** | **Pool Ranked** | [`0xe2135a6850dDa422888059d12761428F9495F3ee`](https://sepolia.etherscan.io/address/0xe2135a6850dDa422888059d12761428F9495F3ee#code) ([Sourcify](https://sourcify.dev/server/v2/contract/11155111/0xe2135a6850dDa422888059d12761428F9495F3ee)) | **Tape-pool draw: encrypted FHE draw from 8 committed candidates** |
+| S11 | Ranked | [`0xdb343189E7A924298e5F00ed08721b47416A3952`](https://sepolia.etherscan.io/address/0xdb343189E7A924298e5F00ed08721b47416A3952#code) ([Sourcify](https://sourcify.dev/server/v2/contract/11155111/0xdb343189E7A924298e5F00ed08721b47416A3952)) | Legacy single-tape setup (pre-pool) |
+| S12 | Liquidation | [`0xBbD754247295a3bDA8F30b063BDf5bA8553fbd5F`](https://sepolia.etherscan.io/address/0xBbD754247295a3bDA8F30b063BDf5bA8553fbd5F#code) ([Sourcify](https://sourcify.dev/server/v2/contract/11155111/0xBbD754247295a3bDA8F30b063BDf5bA8553fbd5F)) | Legacy single-tape setup (pre-pool) |
+| 9002 | Practice (current, via registry) | [`0x4F83744F7eE196E31B975dE3a0df5018515bEA63`](https://sepolia.etherscan.io/address/0x4F83744F7eE196E31B975dE3a0df5018515bEA63#code) ([Sourcify](https://sourcify.dev/server/v2/contract/11155111/0x4F83744F7eE196E31B975dE3a0df5018515bEA63)) | Tape-pool draw |
+| — | Practice registry | [`0xB402815CFB4cFBde80541f03Ad01FE00E879717b`](https://sepolia.etherscan.io/address/0xB402815CFB4cFBde80541f03Ad01FE00E879717b#code) ([Sourcify](https://sourcify.dev/server/v2/contract/11155111/0xB402815CFB4cFBde80541f03Ad01FE00E879717b)) | Points at the current practice season |
 
 **Judge path:** build a hidden position, buy exit capacity, and outlast
 rivals before the sealed historical tape ends. Fastest first run is
@@ -26,8 +26,12 @@ connecting — if a ranked room is locked, Practice is the playable route.
 Gas per action is ~15.67M (timing table below), i.e. ~0.000011 test ETH
 at the measured Sepolia base fee; you need a Sepolia-funded wallet.
 
-S11/S12, S13 Pool Ranked, and practice season 9002 are source-verified
-on Etherscan (BandarGame, solc v0.8.27). Note: S11/S12 were deployed from
+All five contracts above (S11, S12, S13 Pool Ranked, practice season
+9002, and the practice registry) are source-verified on **both**
+Etherscan (BandarGame / BandarPracticeRegistry, solc v0.8.27 — the
+address links above open the Etherscan Code tab) and Sourcify
+(match on all five; S11 is a runtime match, the other four are
+creation+runtime matches — Sourcify links in the table). Note: S11/S12 were deployed from
 the revision **before** the tape-pool fairness module (`BandarTapePool`) and
 practice registry landed in this tree; the verified source on Etherscan is
 the exact deployed revision, and their operator knew the single sealed tape
@@ -37,9 +41,7 @@ this tree (S13 draw tx
 `0xe8deb9c4ba62801151fe2499beabd49caf5889eb998c56788d477887b8f09870`,
 block 12316056; pool root and commitment in
 [FAIRNESS-PRACTICE.md](FAIRNESS-PRACTICE.md)). This
-README does not assert Etherscan source-verification status for the
-practice season or the registry — follow the links above for their current
-status. Practice on Sepolia (wallet required), 30s rounds: the frontend
+Practice on Sepolia (wallet required), 30s rounds: the frontend
 practice mode is built and playable against the current practice
 season (9002 at last rotation) via the registry above.
 
