@@ -1,5 +1,7 @@
 # Be a Whale — contracts
 
+[![tests](https://github.com/arrijalu/be-a-whale/actions/workflows/test.yml/badge.svg)](https://github.com/arrijalu/be-a-whale/actions/workflows/test.yml)
+
 Confidential on-chain trading game built on [Zama FHEVM](https://docs.zama.ai/fhevm).
 You play a whale ("bandar") against a sealed historical price tape: your
 position, cash, inventory and tool use stay encrypted on-chain while the game
@@ -44,6 +46,46 @@ block 12316056; pool root and commitment in
 Practice on Sepolia (wallet required), 30s rounds: the frontend
 practice mode is built and playable against the current practice
 season (9002 at last rotation) via the registry above.
+
+
+## Judge guide — 5 minutes, no trust required
+
+1. **Minute 0–1 — see it live (no wallet).** Open
+   https://arrijalu.github.io/bandar-demo-gpt/ — the welcome page shows
+   the live ladder and a completed Season 4 mirror read from Sepolia.
+   About page: https://arrijalu.github.io/bandar-info/
+2. **Minute 1–3 — play practice.** Connect a Sepolia-funded wallet, pick
+   **Practice** (30 s rounds; the frontend resolves the current season
+   from the registry `0xB402815CFB4cFBde80541f03Ad01FE00E879717b` —
+   practice rotates, the registry is the source of truth, currently
+   season 9002 `0x4F83744F7eE196E31B975dE3a0df5018515bEA63`). Enter
+   during SETUP, stack tools into one encrypted ACT, watch each sealed
+   close reveal only after choices lock. Ranked rooms (S13 Pool Ranked,
+   S11, S12) take seats during SETUP only; if one is locked mid-season,
+   Practice is the playable route and the ranked ladder is still
+   readable without a wallet.
+3. **Minute 3–4 — verify a finished practice season on-chain.** Season
+   9001 (`0x55B90Bcc62f1454fB3dE69D2892138489131A0D9`, completed
+   2026-12-11) was played end-to-end by a fresh wallet through mirror
+   and standing finalization. Spot-check on Sepolia Etherscan:
+   enter [`0x067f8e53…17692`](https://sepolia.etherscan.io/tx/0x067f8e5302b9fa4f2f6f2c6c57ad41d4f0c88cc473fce1c4a38723960f517692),
+   round-1 encrypted action [`0x73677b0d…de3f7`](https://sepolia.etherscan.io/tx/0x73677b0d87d2a65c65cf1e7d4d2a343ecc8ed2e26ebced9a6fb64374c84de3f7)
+   (14,730,967 gas — the FHE action cost, visible in the receipt),
+   mirror publish [`0x6f8f9e26…d1650`](https://sepolia.etherscan.io/tx/0x6f8f9e2650dde86bc85f59c5cdaf685fab9bd2cf2fc98a807d9a0a3803fd1650),
+   standing [`0x4120099e…cda2c6e`](https://sepolia.etherscan.io/tx/0x4120099e96f27268a4987f2ba9af16e817ee4b21d5ca64f21622c6d74cda2c6e)
+   (value 195,065 = cash 154,519 + 440 × 97 × 95%),
+   finalize [`0x066421f7…64523`](https://sepolia.etherscan.io/tx/0x066421f764bc5e0f9a5efa5d4572b610fb6421b4c00036424c57af0ed9f64523).
+   Revealed closes were 100, 102, 98, 100, 100, 99, 103, 101, 97 and
+   `tapeVerified`/`manifestVerified`/`selectedVerified` all read true.
+4. **Minute 4–5 — verify code and fairness.** All five live contracts
+   (table above) are source-verified on Etherscan (`#code` links) and
+   Sourcify. The 8 committed candidate-tape hashes for S13 and practice
+   9002 are published in "Fairness: published candidate hashes" below
+   and readable on-chain via `poolManifestDigest(i)`. Tests:
+   `npm ci && npm test` — **63 passing, 1 pending, 0 failing**
+   (security spec 12 passing, 0 pending; the single pending test is
+   counterfactual front-run replay, designed not built), also run by
+   GitHub Actions on every push to `main` (badge above).
 
 ## Economy (current tree)
 
@@ -104,6 +146,27 @@ tapes are opened for audit at mirror. Design, practice mode, and the
 residual operator-inference leak are documented in
 [FAIRNESS-PRACTICE.md](FAIRNESS-PRACTICE.md).
 
+
+### What is encrypted, who can decrypt it, and when it opens
+
+| Data | On-chain form | Who can decrypt | When it becomes public |
+| --- | --- | --- | --- |
+| Player action inputs (trade, tool) | `externalEuint32` / `externalEuint8` + input proof, ingested via `FHE.fromExternal` | Nobody — resolved homomorphically; only the resulting state handles are ACL'd to the owner | Requested trade/tool of an action open only in the mirror replay (`openPlayerMirror`) |
+| Player book: cash | `euint64` | The owning wallet only (`FHE.allow` to owner + `allowThis`) | Final value/profit/points at standing publication; full book in mirror replay |
+| Player book: inventory, buy/sell fills, retail capacity, heat, research, delay, locked trade, crowd penalty | `euint32` (`lockedTool`: `euint8`, `researchRecords`: `euint16`) | The owning wallet only | Mirror replay, handle by handle |
+| Crowd state: `crowdPressure`, `ownPressure`, `roundSold`, `roundBoost`, `roundMature` | `euint32` | Nobody (`allowThis` only) — rivals see counts/buckets, not pressure values | Never directly; effects surface as each owner's own `crowdPenalty` |
+| Sealed tape: 9 closes, 8 capacity draws, 8 jitter magnitudes/signs | `euint32` / `ebool` | Nobody during play | Each close after its round locks (proof-verified); draws/jitter at mirror tape opening |
+| Pool candidates: 8 × 9 closes; drawn index | `euint32[9][8]`; `poolIndex` `euint8` | Nobody — selected handles get `allowThis` only, never ACL'd to the operator | Index + candidates proof-opened at mirror (`verifyPoolReveal` / `verifyPoolTape`) |
+| Setup validity flag | `ebool` | Public decryption of the flag only | At seal (`sealSetup` with KMS proof) — the tape stays sealed |
+| Performance bucket / liquidation flag | `euint8` bucket, `ebool` flag | Public decryption of that one value | When published after the round (`publishBucket` / `publishLiquidation`) |
+| Wallet addresses, entrant list, action counts, phase/round/deadline, revealed closes, published standings, ladder | Plaintext | Everyone | Always — no anonymity claim; only the book, moves and tape are confidential |
+
+Public decryption is always scoped: a disclosure request marks only
+the specific handle(s) being published as publicly decryptable, and
+the contract verifies the KMS proof (`FHE.checkSignatures`) before
+accepting the plaintext. Everything not listed as opening stays
+ciphertext for the life of the contract.
+
 ## Honest limits
 
 - **Operator inference in pool seasons.** The operator knows the contents
@@ -130,6 +193,53 @@ residual operator-inference leak are documented in
 - Balances are mock/fictional; there is no payout. This is a game demo,
   not an investment product, and the tape is a scaled historical series
   disclosed in the sealed manifest at mirror.
+
+
+## Fairness: published candidate hashes (8 tapes, per pool season)
+
+Each pool candidate is bound before the draw by a manifest digest
+`keccak256(abi.encode(source, dates[9], multiplier, closes[9],
+schedule…))` (`poolManifestDigest` in `scripts/pool-common.ts`), and
+`poolRoot = keccak256(abi.encode(bytes32[8] digests))`. The digests
+below were read live from Sepolia via `poolManifestDigest(i)` on each
+contract (anyone can re-read them; the candidate *contents* stay
+private until mirror, because publishing them would let players
+identify the drawn tape from the first revealed closes). At mirror,
+the drawn index and candidates are proof-opened and anyone can
+recompute the digest from the published manifest and check it against
+this list and the pool root.
+
+**Season 13 Pool Ranked** (`0xe2135a6850dDa422888059d12761428F9495F3ee`),
+poolRoot `0x8e08517623d81cf32d29c4bdee6cff44fcbeae50ccf013ecb2d3cb6e62b79062`,
+draw tx `0xe8deb9c4ba62801151fe2499beabd49caf5889eb998c56788d477887b8f09870`:
+
+| # | Candidate manifest digest |
+| --- | --- |
+| 0 | `0x8561f2973d728ecc06cd1c30c10904d6aee7dc274ee90e41e1bf722cb14bda0b` |
+| 1 | `0x3c24bb4e7ea836e43428e19471dc3bf94fd242e093f504adf8fc19a3f3930535` |
+| 2 | `0x3683ccd1cd9bd0cc086db635ea5ae82930cc28fbbfd77045d16dc857d50fd490` |
+| 3 | `0x09a04c3cacb97e2c25b434d6ce49875c45b2206a9e880ca76d7087d9c514d1f9` |
+| 4 | `0x0f61d149513259411f49a7c9ad78dad798871d7c7a075275b81c091302dd8196` |
+| 5 | `0xc666b65633b7aebd5a1323e7f3f6b45b2871dfaccb691bbc8e0c39a35bbc8ac3` |
+| 6 | `0x89f45f786747827211f8620f3e49203a99b9ba8dc70625040f906ae12f070c98` |
+| 7 | `0x8d1c318d156baf0c5bfaa6ef09b74a8de8abe775fbaa63feecc2fc8b6f3d5804` |
+
+**Practice season 9002, current** (`0x4F83744F7eE196E31B975dE3a0df5018515bEA63`,
+via registry `0xB402815CFB4cFBde80541f03Ad01FE00E879717b` — practice
+rotates, so re-read the registry for the current season and its
+digests), poolRoot
+`0x95f890e0dd6465c6f81e9d4f5b29029bfc4163e2399de26db47678bcebbbf75a`:
+
+| # | Candidate manifest digest |
+| --- | --- |
+| 0 | `0xcd776c3cc9375fa7716e65f2c98be738d6c940fb9c9d69c8c303470753436930` |
+| 1 | `0x09a19577df18f9de37f66779d06f9f31e404cc062e91237558c8071b61bd3dfc` |
+| 2 | `0x97c4a20fa02a2c93f5de278cf9efa9e72a99de2055fa3e3d5c1746397b5485dc` |
+| 3 | `0x7e64e27e6a3d02e0719dd319bda4ff63a9e43bec303dd868bc6c375a12e6396c` |
+| 4 | `0x7c21ff164f22275a7c18db3ca4aff378e37e6a87a5f80fb30188d4342d85870f` |
+| 5 | `0xb49f8332dde0342959f91737e85fdcd1aed9a1826b0c75e2a3a086069d5fa655` |
+| 6 | `0x5308afbfe0ac7394ba5876da0208c593cc3278df15abd017f8897587ba8bd034` |
+| 7 | `0x0e5153dd36d64c07a5941c7fb2efede3f41e1d1a850d5d3b0ae3eea74fc5160a` |
 
 ## Action timing and signing burden (measured 2026-12-11)
 
@@ -190,34 +300,26 @@ Solidity 0.8.27, optimizer 200 runs (keeps `BandarGame` under the EIP-170
 limit), Cancun EVM. Secrets (mnemonic, deployer key, Etherscan API key) are
 read from Hardhat vars / environment only — see `hardhat.config.ts`.
 
-Test status (verified run, 2026-12-11): the full suite in the source
-tree reported **55 passing, 13 pending, 0 failing**
-(`npx hardhat test`, exit 0, FHEVM mock). This public package carries
-the same tests minus `Bandar.pool.spec.ts` (3 tests, not included
-here), so the public count is **52 passing, 13 pending, 0 failing**.
-The 13 pending are documented skips, none failing: 6 security-spec skips
-where the fixture exposes no helper/signature to construct the negative
-case (unregistered-wallet action, double round completion, mirror by
-non-publisher, mismatched-close reveal, consumed-disclosure reuse,
-standing for another wallet); 3 season-spec GAPs (no season-status/
-standing reader or documented idempotency in the fixture API); 2
-lifecycle GAPs (opening-disclosure helpers and duplicate-completion rule
-not exposed by the fixture); 2 scope-spec placeholders (practice in the
-main ABI — practice shipped as a separate season instead — and
-counterfactual front-run replay, designed not built). Security-spec
-coverage is therefore thinner than gameplay coverage; source
-verification and passing suites do not by themselves prove contract
-correctness. Public count basis:
-the run was in the source tree; the public package is identical apart
-from that one spec. (At first packaging the suite reported 48 passing,
-13 pending, 4 failing: oracle drift from the economy rebalance, 3 in
-`Bandar.oracle.spec.ts` and 1 in `Bandar.season.spec.ts`. Those were
-fixed by re-deriving the oracle expectations from the current economy
-— 102% sell premium, 95% mark, tool fees 300/400/200/300/200/400,
-capacity base 100 + draw — aligning the season spec from the old
-12-round script to the current 8-round game, and modelling
-shared-crowd congestion in the plaintext oracle. Assertions were not
-weakened; the season spec additionally checks `crowdPenalty`.)
+Test status (verified run, 2026-12-11, `npm ci && npm test`, exit 0,
+FHEVM mock): **63 passing, 1 pending, 0 failing** in this public
+package — the same suite GitHub Actions runs on every push to `main`
+(badge at the top). The security spec runs in full: **12 passing,
+0 pending** (non-owner setup/seal, unregistered-wallet action, double
+round completion idempotency, second setup after sealing,
+mismatched-close reveal, unauthorized/premature finalize and early
+lock, pool operator-seat bar + one-shot draw/no re-roll, mirror by
+non-publisher, consumed-disclosure reuse, replay tampering and
+cross-wallet replay, standing for another wallet / tampered value).
+The single pending test is a documented scope placeholder:
+counterfactual front-run replay in the mirror (designed, not built —
+the mirror replays the player's own rounds for verification only).
+Earlier placeholder skips were removed on 2026-12-11 by converting
+them to real coverage rather than deleting the assertions: practice
+mode is now tested as a separate unranked season via the registry,
+the season spec asserts published standings, standing-resubmission
+rejection and the FINALIZED phase, and the lifecycle placeholders
+duplicated security-spec tests that now run. Passing suites and
+source verification do not by themselves prove contract correctness.
 
 ## Deploying a pool season
 

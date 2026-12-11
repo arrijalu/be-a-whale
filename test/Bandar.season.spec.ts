@@ -235,11 +235,34 @@ describe("Bandar scripted season", function () {
         ),
       );
     }
+
+    // Published standings are readable and match the oracle exactly.
+    for (const { name, player, key } of players) {
+      const standing = await game.standingOf(player.address);
+      const profit = terminalScore(expected[key], tape.closes[8]).profit;
+      expect(standing.finalized, `${name}, standing finalized`).to.equal(true);
+      expect(standing.value, `${name}, published final balance`).to.equal(
+        finalBalance(expected[key], tape.closes[8]),
+      );
+      expect(standing.profit, `${name}, published profit`).to.equal(profit);
+      expect(standing.points, `${name}, published season points`).to.equal(
+        seasonPoints(profit),
+      );
+    }
+
+    // A verified standing cannot be applied twice: resubmission reverts
+    // and the ladder does not move.
+    const aliceRank = await ladderRankOf(game, players[0].player.address);
+    await expect(
+      requestAndSubmitStanding(game, players[0].player.address),
+    ).to.be.reverted;
+    expect(await ladderRankOf(game, players[0].player.address)).to.equal(
+      aliceRank,
+    );
+
+    // Season-ended flag: finalizeSeason moves phase MIRROR(4) -> FINALIZED(5).
+    expect((await game.getFunction("seasonInfo()")()).phase).to.equal(4n);
+    await (await game.finalizeSeason()).wait();
+    expect((await game.getFunction("seasonInfo()")()).phase).to.equal(5n);
   });
-
-  it.skip("GAP: assert the public season-ended flag; the supplied fixture API exposes no season-status reader", function () {});
-
-  it.skip("GAP: assert published final balance and season points for both verified standings; the supplied fixture API exposes no standing reader or documented standing return value", function () {});
-
-  it.skip("GAP: resubmit the identical verified standing and prove idempotency; requestAndSubmitStanding does not expose a reusable proof or document repeat-submission behavior", function () {});
 });

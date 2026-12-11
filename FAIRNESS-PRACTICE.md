@@ -7,8 +7,8 @@ close / draw / jitter before round 1. The setup commitment proves the tape
 did not change; it does not prove the operator did not know it. Seasons
 S11 (ranked) and S12 (liquidation) were deployed with that legacy setup,
 before the tape-pool module in this tree existed — that is an honest
-limit of those two seasons, stated in the README. The practice season
-(9001), **Season 13 Pool Ranked** (below), and any season deployed with
+limit of those two seasons, stated in the README. The practice seasons
+(9001 completed, 9002 current), **Season 13 Pool Ranked** (below), and any season deployed with
 `scripts/deploy-pool-season.ts` use the pool draw below. S13 sits
 alongside S11/S12; it does not replace or rewrite their history.
 
@@ -80,7 +80,7 @@ property above is not practice-only: mode 0, 8 × 120 s rounds (round 5:
 | Pool root | `0x8e08517623d81cf32d29c4bdee6cff44fcbeae50ccf013ecb2d3cb6e62b79062` |
 | Commitment | `0x04d9b9fe5e239e2faeab796a3b42a16197b053cd485eaeb06eb17b49ee89057a` |
 | Draw tx / block | `0xe8deb9c4ba62801151fe2499beabd49caf5889eb998c56788d477887b8f09870` / 12316056 |
-| Etherscan source | Not yet verified for S13 (no API key was available at deploy); the contract page decodes the pool methods. S11/S12 are source-verified. This README set does not claim otherwise. |
+| Etherscan + Sourcify source | Verified on both (Etherscan Code tab + Sourcify creation+runtime match), as are S11, S12, practice 9002 and the registry — links in the README table. |
 
 Mitigations, and exactly what each one does and does not buy:
 
@@ -145,6 +145,14 @@ not claimed here.
 - A full practice run: enter → seal/open ~1 min → 8 rounds × (30 s play +
   ~25 s reveal) → settlement/finalize-standing in the frontend.
 - Live practice deployment (Sepolia): registry
-  `0xB402815CFB4cFBde80541f03Ad01FE00E879717b`, practice season 9001
-  `0x55B90Bcc62f1454fB3dE69D2892138489131A0D9` (pool-drawn). See the
-  README for verification status.
+  `0xB402815CFB4cFBde80541f03Ad01FE00E879717b` (the source of truth —
+  practice rotates), current practice season 9002
+  `0x4F83744F7eE196E31B975dE3a0df5018515bEA63` (pool-drawn). Season 9001
+  (`0x55B90Bcc62f1454fB3dE69D2892138489131A0D9`) completed end-to-end
+  through mirror + standing on 2026-12-11; its enter/action/mirror/
+  standing/finalize tx hashes are in the README judge guide. All five
+  live contracts are Etherscan- and Sourcify-verified (README table).
+- Published candidate hashes: the 8 manifest digests for S13 and for
+  practice 9002, with pool roots, are listed in the README section
+  "Fairness: published candidate hashes" and are readable on-chain via
+  `poolManifestDigest(i)`.

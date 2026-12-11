@@ -141,10 +141,9 @@ describe("Bandar.lifecycle", function () {
     expect(await deadlineOf(game)).to.equal(expectedDeadline);
   });
 
-  it.skip(
-    "rejects finalizeOpening with a wrong salt or value and leaves state unchanged — GAP: the fixture does not export the opening disclosure helpers needed to construct the finalizeOpening proof",
-    async function () {},
-  );
+  // Wrong-value/salt finalizeOpening rejection is covered for real in
+  // Bandar.security.spec.ts ("rejects revealing a close that does not
+  // match its commitment"); no placeholder skip kept here.
 
   it("rejects duplicate enrollment and enrollment after sealing", async function () {
     const { game, setup, players } = await prepared();
@@ -289,10 +288,9 @@ it("completes an inactive player with zero-action economics", async function () 
     expect(tape.closes[1]).to.equal(110n);
   });
 
-  it.skip(
-    "is idempotent or rejects duplicate completion — GAP: the contract rule is not exposed by the fixture contract version",
-    async function () {},
-  );
+  // Duplicate-completion idempotency is covered for real in
+  // Bandar.security.spec.ts ("completing a round twice is idempotent,
+  // never a double settle"); no placeholder skip kept here.
 
   it("exposes the configured long-round schedule", async function () {
     const { game } = await deployGame();
