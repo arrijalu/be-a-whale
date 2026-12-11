@@ -8,8 +8,9 @@ did not change; it does not prove the operator did not know it. Seasons
 S11 (ranked) and S12 (liquidation) were deployed with that legacy setup,
 before the tape-pool module in this tree existed — that is an honest
 limit of those two seasons, stated in the README. The practice season
-(9001) and any season deployed with `scripts/deploy-pool-season.ts` use
-the pool draw below.
+(9001), **Season 13 Pool Ranked** (below), and any season deployed with
+`scripts/deploy-pool-season.ts` use the pool draw below. S13 sits
+alongside S11/S12; it does not replace or rewrite their history.
 
 ## Pool draw (`contracts/BandarTapePool.sol`)
 
@@ -64,6 +65,70 @@ it exists — the operator would know idx before round 1 and could abort /
 re-roll seasons until a favourable tape appears. Encrypted rand is
 unobservable to everyone (operator included) until mirror, so re-rolling
 buys nothing.
+
+## Season 13 Pool Ranked — live deployment + residual inference limit
+
+Season 13 is the ranked deployment of the pool draw, so the fairness
+property above is not practice-only: mode 0, 8 × 120 s rounds (round 5:
+180 s), same economy as S11 (sell 102%, settlement mark 95%, tool fees
+300/400/200/300/200/400, capacity base 100 capped at 700).
+
+| Fact | Value (Sepolia) |
+| --- | --- |
+| Contract | `0xe2135a6850dDa422888059d12761428F9495F3ee` |
+| Candidate count | 8 fresh real-history tapes, distinct from the practice pool; contents private, never published (publishing them would let players identify the draw as closes reveal) |
+| Pool root | `0x8e08517623d81cf32d29c4bdee6cff44fcbeae50ccf013ecb2d3cb6e62b79062` |
+| Commitment | `0x04d9b9fe5e239e2faeab796a3b42a16197b053cd485eaeb06eb17b49ee89057a` |
+| Draw tx / block | `0xe8deb9c4ba62801151fe2499beabd49caf5889eb998c56788d477887b8f09870` / 12316056 |
+| Etherscan source | Not yet verified for S13 (no API key was available at deploy); the contract page decodes the pool methods. S11/S12 are source-verified. This README set does not claim otherwise. |
+
+Mitigations, and exactly what each one does and does not buy:
+
+1. **No seat.** Owner and mirrorPublisher revert in `enter()` in pool
+   seasons (verified on S13 at deploy: the deployer's `enter` reverts
+   "operator seat"; a fresh wallet's `enter` staticCall succeeds). The
+   operator holds no position, so inferred tape knowledge cannot be
+   traded in-room by the operator.
+2. **No pick, no re-roll.** All 8 candidates were committed encrypted
+   before the one-shot, permissionless `drawTape`; the index is
+   `FHE.randEuint8(8)` and stays encrypted (selected handles get
+   `allowThis` only, never ACL'd to the operator). Re-rolling buys
+   nothing because nobody can observe the index to know whether a
+   re-roll helped. Capacity draws and signal jitter are likewise
+   generated on-chain, unknown to the operator.
+3. **Commitment before play.** The pool root and commitment above bind
+   all 72 candidate handles, digests, schedule and salt before round 1;
+   the committed tape cannot be replaced without failing verification.
+   Commitment is integrity, not secrecy from the operator.
+4. **Mirror verification.** At season end `requestPoolReveal` /
+   `verifyPoolReveal` proof-reveals the drawn index, `requestPoolTape(k)`
+   / `verifyPoolTape` proof-opens candidates (the drawn one is checked
+   against the published manifest closes), and `finalizeSeason` requires
+   both in pool mode. Anyone can recompute `digests[idx]` from the
+   published manifest off-chain and re-fetch the raw historical closes,
+   apply the disclosed transform (rebased to 100, returns ×2 clamped
+   ±4%/round), and replay the season.
+
+**Residual limit — operator inference, quantified as far as honesty
+allows.** The operator supplied and therefore knows all 8 candidates:
+the draw carries only 3 bits of uncertainty to the operator. Close 0 is
+100 for every candidate, so it discriminates nothing; each revealed
+close can only shrink the matching set, and after several closes the
+operator may identify the drawn tape before the season ends — possibly
+well before round 8. We do not claim a specific round: how fast the set
+collapses depends on the private candidates, and publishing them to
+prove a slower collapse would destroy the secrecy the pool exists for.
+What bounds the damage: no seat and no position (above), no ability to
+change closes or the draw, and the two remaining abuse channels —
+off-chain collusion (telling a player) and season abandonment/stalling
+by the steward — are visible, attributable, reputational acts, not
+silent ones. The steward can delay reveals/progression; it cannot alter
+a close. Players never see the candidate set, so inference asymmetry
+runs operator-vs-players, bounded as stated — not zero. Removing it
+entirely needs candidates the operator never knows (e.g. third-party /
+MPC candidate sourcing, or a much larger pool: each doubling adds one
+bit and delays identification); that is roadmap, not shipped, and is
+not claimed here.
 
 ## Practice mode (mode 2)
 
