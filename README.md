@@ -15,7 +15,7 @@ game, not an investment product.
 | **S13** | **Pool Ranked** | [`0xe2135a6850dDa422888059d12761428F9495F3ee`](https://sepolia.etherscan.io/address/0xe2135a6850dDa422888059d12761428F9495F3ee#code) ([Sourcify](https://sourcify.dev/server/v2/contract/11155111/0xe2135a6850dDa422888059d12761428F9495F3ee)) | **Tape-pool draw: encrypted FHE draw from 8 committed candidates** |
 | S11 | Ranked | [`0xdb343189E7A924298e5F00ed08721b47416A3952`](https://sepolia.etherscan.io/address/0xdb343189E7A924298e5F00ed08721b47416A3952#code) ([Sourcify](https://sourcify.dev/server/v2/contract/11155111/0xdb343189E7A924298e5F00ed08721b47416A3952)) | Legacy single-tape setup (pre-pool) |
 | S12 | Liquidation | [`0xBbD754247295a3bDA8F30b063BDf5bA8553fbd5F`](https://sepolia.etherscan.io/address/0xBbD754247295a3bDA8F30b063BDf5bA8553fbd5F#code) ([Sourcify](https://sourcify.dev/server/v2/contract/11155111/0xBbD754247295a3bDA8F30b063BDf5bA8553fbd5F)) | Legacy single-tape setup (pre-pool) |
-| 9002 | Practice (current, via registry) | [`0x4F83744F7eE196E31B975dE3a0df5018515bEA63`](https://sepolia.etherscan.io/address/0x4F83744F7eE196E31B975dE3a0df5018515bEA63#code) ([Sourcify](https://sourcify.dev/server/v2/contract/11155111/0x4F83744F7eE196E31B975dE3a0df5018515bEA63)) | Tape-pool draw |
+| rotates | Practice (current season: read the registry below) | registry `currentPractice()` / `currentSeasonId()` | Tape-pool draw, fresh candidate set burned per rotation (`scripts/pool-used.seed.json` guard refuses reuse) |
 | — | Practice registry | [`0xB402815CFB4cFBde80541f03Ad01FE00E879717b`](https://sepolia.etherscan.io/address/0xB402815CFB4cFBde80541f03Ad01FE00E879717b#code) ([Sourcify](https://sourcify.dev/server/v2/contract/11155111/0xB402815CFB4cFBde80541f03Ad01FE00E879717b)) | Points at the current practice season |
 
 **Judge path:** build a hidden position, buy exit capacity, and outlast
@@ -28,24 +28,28 @@ connecting — if a ranked room is locked, Practice is the playable route.
 Gas per action is ~15.67M (timing table below), i.e. ~0.000011 test ETH
 at the measured Sepolia base fee; you need a Sepolia-funded wallet.
 
-All five contracts above (S11, S12, S13 Pool Ranked, practice season
-9002, and the practice registry) are source-verified on **both**
+The ranked contracts above and the practice registry are source-verified on **both**
 Etherscan (BandarGame / BandarPracticeRegistry, solc v0.8.27 — the
 address links above open the Etherscan Code tab) and Sourcify
-(match on all five; S11 is a runtime match, the other four are
-creation+runtime matches — Sourcify links in the table). Note: S11/S12 were deployed from
+(S11 is a runtime match, the others are creation+runtime matches —
+Sourcify links in the table; the current practice season is verified
+the same way after each rotation). Note: S11/S12 were deployed from
 the revision **before** the tape-pool fairness module (`BandarTapePool`) and
 practice registry landed in this tree; the verified source on Etherscan is
 the exact deployed revision, and their operator knew the single sealed tape
 in advance (the commitment proved it did not change, not that it was
-unknown). Practice seasons (9001 completed to mirror; 9002 current) and Season 13 Pool Ranked use the pool draw from
+unknown). Practice seasons (9001 completed to mirror; current season via the
+registry — it rotates with a fresh, never-reused candidate set) and
+Season 13 Pool Ranked use the pool draw from
 this tree (S13 draw tx
 `0xe8deb9c4ba62801151fe2499beabd49caf5889eb998c56788d477887b8f09870`,
 block 12316056; pool root and commitment in
 [FAIRNESS-PRACTICE.md](FAIRNESS-PRACTICE.md)). This
 Practice on Sepolia (wallet required), 30s rounds: the frontend
 practice mode is built and playable against the current practice
-season (9002 at last rotation) via the registry above.
+season via the registry above — read `currentPractice()` /
+`currentSeasonId()` for the live season; do not trust a season
+number printed in docs, practice rotates.
 
 
 ## Judge guide — 5 minutes, no trust required
@@ -57,8 +61,8 @@ season (9002 at last rotation) via the registry above.
 2. **Minute 1–3 — play practice.** Connect a Sepolia-funded wallet, pick
    **Practice** (30 s rounds; the frontend resolves the current season
    from the registry `0xB402815CFB4cFBde80541f03Ad01FE00E879717b` —
-   practice rotates, the registry is the source of truth, currently
-   season 9002 `0x4F83744F7eE196E31B975dE3a0df5018515bEA63`). Enter
+   practice rotates, the registry is the source of truth — read it
+   for the current season). Enter
    during SETUP, stack tools into one encrypted ACT, watch each sealed
    close reveal only after choices lock. Ranked rooms (S13 Pool Ranked,
    S11, S12) take seats during SETUP only; if one is locked mid-season,
@@ -79,9 +83,11 @@ season (9002 at last rotation) via the registry above.
    `tapeVerified`/`manifestVerified`/`selectedVerified` all read true.
 4. **Minute 4–5 — verify code and fairness.** All five live contracts
    (table above) are source-verified on Etherscan (`#code` links) and
-   Sourcify. The 8 committed candidate-tape hashes for S13 and practice
-   9002 are published in "Fairness: published candidate hashes" below
-   and readable on-chain via `poolManifestDigest(i)`. Tests:
+   Sourcify. The 8 committed candidate-tape hashes for S13 and the
+   historical practice pool are published in "Fairness: published
+   candidate hashes" below; the current practice season's hashes are
+   readable on-chain via `poolManifestDigest(i)` on the contract the
+   registry points at. Tests:
    `npm ci && npm test` — **63 passing, 1 pending, 0 failing**
    (security spec 12 passing, 0 pending; the single pending test is
    counterfactual front-run replay, designed not built), also run by
@@ -224,10 +230,14 @@ draw tx `0xe8deb9c4ba62801151fe2499beabd49caf5889eb998c56788d477887b8f09870`:
 | 6 | `0x89f45f786747827211f8620f3e49203a99b9ba8dc70625040f906ae12f070c98` |
 | 7 | `0x8d1c318d156baf0c5bfaa6ef09b74a8de8abe775fbaa63feecc2fc8b6f3d5804` |
 
-**Practice season 9002, current** (`0x4F83744F7eE196E31B975dE3a0df5018515bEA63`,
-via registry `0xB402815CFB4cFBde80541f03Ad01FE00E879717b` — practice
-rotates, so re-read the registry for the current season and its
-digests), poolRoot
+**Historical practice pool (seasons 9001/9002/9008/9009 — burned,
+never reused)**. This candidate set was reused across those seasons;
+that leak is fixed: every rotation now burns a fresh set and the
+deploy guard (`scripts/pool-used.seed.json`) refuses a reused root,
+digest or tape. Read the registry
+`0xB402815CFB4cFBde80541f03Ad01FE00E879717b` for the current practice
+season and its digests (`poolManifestDigest(i)` on-chain). Burned
+poolRoot
 `0x95f890e0dd6465c6f81e9d4f5b29029bfc4163e2399de26db47678bcebbbf75a`:
 
 | # | Candidate manifest digest |
@@ -240,6 +250,28 @@ digests), poolRoot
 | 5 | `0xb49f8332dde0342959f91737e85fdcd1aed9a1826b0c75e2a3a086069d5fa655` |
 | 6 | `0x5308afbfe0ac7394ba5876da0208c593cc3278df15abd017f8897587ba8bd034` |
 | 7 | `0x0e5153dd36d64c07a5941c7fb2efede3f41e1d1a850d5d3b0ae3eea74fc5160a` |
+
+**Practice season 9010 snapshot (deployed 2026-12-13, first fresh-set
+rotation)** (`0xF88d0d52eb4ACc3A6262259f22B21af1d18287EF`, Sourcify
+creation+runtime match; deploy tx
+`0x9706919d5b5a3d71835541e82d1e356df5b63b0921b3990d09d3d0b0f0d8f88c`,
+draw tx `0x298ff9f3195db5add1ba6afe2a19a4bdf9bfc2ad24d208dd4241663a1a07a4c8`,
+registry `setPractice` tx
+`0x9624a6bfacc38cbcc069548568b901c4e23c498ec3fb69cd60080e198732ecc4`).
+Practice keeps rotating with a fresh set each time — read the registry
+for the current season. 9010 poolRoot
+`0xbb8dec740b65524e40ebf4d667cc35bafe23e0dab77a404950e2c1d2838e082d`:
+
+| # | Candidate manifest digest |
+| --- | --- |
+| 0 | `0x48972b01f42b8edb27b0b8c34c7503ef63566459c6648ddf71602ac59be16f53` |
+| 1 | `0x903e7044b4c67d0671c19a13bbf032465faf1689632350e59731c2e353fff52c` |
+| 2 | `0x80d40de8c2d76747662bd919b0653587304bc1b800fccf8f989d2d36db95af8c` |
+| 3 | `0xf2c1c486abb08d7e070a0eb281f59aecc304f6135a1755bcf698a7a78fa73182` |
+| 4 | `0x4c1e51e31d378ab81f1c4719feb10a8151c80526f7616a015765ec7fc633a457` |
+| 5 | `0xbdf538c58066db44622c3da26c8f3e5860011d055f27e9c5c0af676d4b2311cf` |
+| 6 | `0x84bd9fdfb5a992294546b99b54f4fc396978993cef2ed43bd0340389856a0466` |
+| 7 | `0xa5017c0dfc0c99fb7814ba4fefe86bc87d0731b03e001ad1a8696eef8504b834` |
 
 ## Action timing and signing burden (measured 2026-12-11)
 
@@ -341,7 +373,7 @@ npm run deploy:pool:sepolia
 # Practice season (mode 2, 30 s rounds) + fresh registry pointing at it
 POOL_TAPES_JSON=/path/outside/repo/tapes.json \
 DEPLOYER_PRIVATE_KEY=... \
-MODE=2 SEASON_ID=9002 NORMAL_DURATION=30 LONG_DURATION=30 \
+MODE=2 SEASON_ID=<next-practice-id> NORMAL_DURATION=30 LONG_DURATION=30 \
 DEPLOY_REGISTRY=1 \
 npm run deploy:pool:sepolia
 ```

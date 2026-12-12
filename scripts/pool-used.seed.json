@@ -1,0 +1,52 @@
+{
+  "version": 1,
+  "entries": [
+    {
+      "root": "0x95f890e0dd6465c6f81e9d4f5b29029bfc4163e2399de26db47678bcebbbf75a",
+      "digests": [
+        "0xcd776c3cc9375fa7716e65f2c98be738d6c940fb9c9d69c8c303470753436930",
+        "0x09a19577df18f9de37f66779d06f9f31e404cc062e91237558c8071b61bd3dfc",
+        "0x97c4a20fa02a2c93f5de278cf9efa9e72a99de2055fa3e3d5c1746397b5485dc",
+        "0x7e64e27e6a3d02e0719dd319bda4ff63a9e43bec303dd868bc6c375a12e6396c",
+        "0x7c21ff164f22275a7c18db3ca4aff378e37e6a87a5f80fb30188d4342d85870f",
+        "0xb49f8332dde0342959f91737e85fdcd1aed9a1826b0c75e2a3a086069d5fa655",
+        "0x5308afbfe0ac7394ba5876da0208c593cc3278df15abd017f8897587ba8bd034",
+        "0x0e5153dd36d64c07a5941c7fb2efede3f41e1d1a850d5d3b0ae3eea74fc5160a"
+      ],
+      "fingerprints": [
+        "0x68bc8c41581f89f27bb4f4d1cbee0ca859ec71a679c8a9ec6a7831d1fcc80542",
+        "0x89fb1c00d9d6177180b4254077ef2c7ceac21f194d44f2dbc302d0ba0b7d659e",
+        "0xdf3b607a43bf8be7b59c6bde2c68bd1377e0b003e7b9158edf61127ccca8a2e6",
+        "0xfc34c37ba5cc0470db9505aba90b6d1c62446b6fd6a6840d88348335c6d4bdc6",
+        "0xb130c41ec4c788f490af53b454d60bfa6d2351deef03c9063d1cfc9562ae22a4",
+        "0xe319b81fadfaf1e6783a80fa8c69cb467f0da00b08a8874aac6460aee743e9a3",
+        "0x3aa3e0f73ac2ec4f8a4cc7f554697c78ff74634d5daf89ff4804ba946476b9f4",
+        "0x4281c9149a60da6e886a83c9e0f8e00487ac4a8d230cff9e5baae661c45aae31"
+      ],
+      "seasonId": 9001,
+      "mode": 2,
+      "status": "seed",
+      "reservedAt": "2026-12-12T18:09:06.424Z",
+      "note": "legacy practice pool reused 9001/9002/9008/9009; burned 2026-12-13"
+    },
+    {
+      "root": "0x8e08517623d81cf32d29c4bdee6cff44fcbeae50ccf013ecb2d3cb6e62b79062",
+      "digests": [
+        "0x8561f2973d728ecc06cd1c30c10904d6aee7dc274ee90e41e1bf722cb14bda0b",
+        "0x3c24bb4e7ea836e43428e19471dc3bf94fd242e093f504adf8fc19a3f3930535",
+        "0x3683ccd1cd9bd0cc086db635ea5ae82930cc28fbbfd77045d16dc857d50fd490",
+        "0x09a04c3cacb97e2c25b434d6ce49875c45b2206a9e880ca76d7087d9c514d1f9",
+        "0x0f61d149513259411f49a7c9ad78dad798871d7c7a075275b81c091302dd8196",
+        "0xc666b65633b7aebd5a1323e7f3f6b45b2871dfaccb691bbc8e0c39a35bbc8ac3",
+        "0x89f45f786747827211f8620f3e49203a99b9ba8dc70625040f906ae12f070c98",
+        "0x8d1c318d156baf0c5bfaa6ef09b74a8de8abe775fbaa63feecc2fc8b6f3d5804"
+      ],
+      "fingerprints": [],
+      "seasonId": 13,
+      "mode": 0,
+      "status": "seed",
+      "reservedAt": "2026-12-12T18:09:06.424Z",
+      "note": "ranked S13 pool; never reuse candidates"
+    }
+  ]
+}

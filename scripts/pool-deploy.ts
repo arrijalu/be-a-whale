@@ -15,6 +15,7 @@
 import { randomBytes } from "node:crypto";
 import * as fs from "node:fs";
 import { poolManifestDigest, poolRoot, type PoolTape } from "./pool-common";
+import { markPoolDeployed, reservePool } from "./pool-used";
 
 export interface PoolSeasonOpts {
   mode: number; // 0 ranked, 1 liquidation, 2 practice
@@ -112,6 +113,13 @@ export async function deployPoolSeason(
   tapes: PoolTape[],
 ) {
   if (tapes.length !== 8) throw new Error("pool draw needs exactly 8 tapes");
+  // Burn the set BEFORE any deploy tx (pool-used.json guard): reuse
+  // of a root/digest/tape fingerprint is refused, and a crashed
+  // deploy cannot retry with the same candidates.
+  const reserved = reservePool(tapes, scheduleFor(opts), {
+    seasonId: opts.seasonId, mode: opts.mode,
+  });
+  console.log(`pool reserved root ${reserved.root} (season ${opts.seasonId})`);
   const { ethers } = hre;
   const [deployer] = await ethers.getSigners();
   const owner = await deployer.getAddress();
@@ -202,8 +210,10 @@ export async function deployPoolSeason(
     drawBlock: drawReceipt.blockNumber,
   });
   if (!info.drawn || String(info.poolRoot).toLowerCase() !== poolRoot(digests).toLowerCase()) {
+    // reservation stays burned on purpose
     throw new Error("pool draw verification failed");
   }
+  markPoolDeployed(reserved.root, address);
   return {
     game,
     address,
