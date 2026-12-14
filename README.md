@@ -8,6 +8,13 @@ position, cash, inventory and tool use stay encrypted on-chain while the game
 resolves every round homomorphically. Balances are mock/fictional — this is a
 game, not an investment product.
 
+## Play / demo
+
+- **Play (Practice, guest wallet):** https://arrijalu.github.io/bandar-demo-gpt/
+- **Info + Proof:** https://arrijalu.github.io/bandar-info/
+- **Pitch video:** _link added after the take (before submission)_
+- **X post:** _link added after posting (before submission)_
+
 ## Deployed seasons (Ethereum Sepolia)
 
 | Season | Mode | Contract | Tape selection |
@@ -20,13 +27,15 @@ game, not an investment product.
 
 **Judge path:** build a hidden position, buy exit capacity, and outlast
 rivals before the sealed historical tape ends. Fastest first run is
-Practice (30 s rounds, wallet on Sepolia required); S13 Pool Ranked is
+Practice (60 s rounds, one-click guest wallet — no MetaMask or
+Sepolia ETH needed; the guest wallet is funded by the drip); S13 Pool Ranked is
 the fairness-upgraded ranked room (120 s rounds, round 5 180 s); S11/S12
 remain live as the pre-pool legacy rooms. Entry is during SETUP and the
 roster freezes at seal, so check the live phase on the site before
 connecting — if a ranked room is locked, Practice is the playable route.
-Gas per action is ~15.67M (timing table below), i.e. ~0.000011 test ETH
-at the measured Sepolia base fee; you need a Sepolia-funded wallet.
+Gas per action is ~14.7M measured (15.9M limit, timing table below),
+i.e. ~0.000011 test ETH at the measured Sepolia base fee; ranked rooms
+need a Sepolia-funded wallet, Practice does not (guest wallet + drip).
 
 The ranked contracts above and the practice registry are source-verified on **both**
 Etherscan (BandarGame / BandarPracticeRegistry, solc v0.8.27 — the
@@ -59,7 +68,7 @@ number printed in docs, practice rotates.
    the live ladder and a completed Season 4 mirror read from Sepolia.
    About page: https://arrijalu.github.io/bandar-info/
 2. **Minute 1–3 — play practice.** Connect a Sepolia-funded wallet, pick
-   **Practice** (30 s rounds; the frontend resolves the current season
+   **Practice** (60 s rounds; the frontend resolves the current season
    from the registry `0xB402815CFB4cFBde80541f03Ad01FE00E879717b` —
    practice rotates, the registry is the source of truth — read it
    for the current season). Enter
@@ -281,7 +290,7 @@ for the current season. 9010 poolRoot
 | Hide the move, warm | ~0 s wait at ACT | Derived from code: the proof is pre-computed while the player decides. Changing the dial/tool at the last second = cold again. |
 | Chain confirmation | ~1 Sepolia block | Measured: last 50 blocks averaged 12.96 s/block, so average wait ≈ 6.5 s, worst ≈ 13 s, plus 0.8 s receipt polling. |
 | Gas per action | 15.66–15.68M gas | Measured on-chain from `ActionResolved` txs. The frontend sets an 18M gas limit. |
-| Gas cost on Sepolia | ≈ 0.000011 test ETH/action | Derived: 15.67M × ~0.00072 gwei base fee measured in the same block. Test money. |
+| Gas cost on Sepolia | ≈ 0.000011 test ETH/action | Derived: ~14.7M measured × ~0.00072 gwei base fee measured in the same block. Test money. |
 | Round close (steward, not player) | 24.7–25.7 s total | Measured live: batch1 mined 13.0–13.7 s, decrypt 8.3–9.5 s, batch2 2.2–3.7 s. This is the "~25 s revealing" between rounds. |
 | Wallet's own estimate | "Estimated Time 30 s" per action | Measured in the wallet UI during playtest — the wallet's guess, not our timing. |
 
@@ -370,7 +379,7 @@ DEPLOYER_PRIVATE_KEY=... \
 SEASON_ID=13 \
 npm run deploy:pool:sepolia
 
-# Practice season (mode 2, 30 s rounds) + fresh registry pointing at it
+# Practice season (mode 2, 60 s rounds) + fresh registry pointing at it
 POOL_TAPES_JSON=/path/outside/repo/tapes.json \
 DEPLOYER_PRIVATE_KEY=... \
 MODE=2 SEASON_ID=<next-practice-id> NORMAL_DURATION=30 LONG_DURATION=30 \
