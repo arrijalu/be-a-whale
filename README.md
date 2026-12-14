@@ -54,11 +54,10 @@ this tree (S13 draw tx
 `0xe8deb9c4ba62801151fe2499beabd49caf5889eb998c56788d477887b8f09870`,
 block 12316056; pool root and commitment in
 [FAIRNESS-PRACTICE.md](FAIRNESS-PRACTICE.md)). This
-Practice on Sepolia (wallet required), 30s rounds: the frontend
-practice mode is built and playable against the current practice
-season via the registry above — read `currentPractice()` /
-`currentSeasonId()` for the live season; do not trust a season
-number printed in docs, practice rotates.
+Practice on Sepolia uses a one-click guest wallet (no MetaMask,
+60s rounds): read `currentPractice()` / `currentSeasonId()` on the
+registry for the live season; do not trust a season number printed
+in docs, practice rotates.
 
 
 ## Judge guide — 5 minutes, no trust required
@@ -67,7 +66,9 @@ number printed in docs, practice rotates.
    https://arrijalu.github.io/bandar-demo-gpt/ — the welcome page shows
    the live ladder and a completed Season 4 mirror read from Sepolia.
    About page: https://arrijalu.github.io/bandar-info/
-2. **Minute 1–3 — play practice.** Connect a Sepolia-funded wallet, pick
+2. **Minute 1–3 — play practice.** Tap **Play Practice as a guest**
+   (one-click guest wallet, no MetaMask or Sepolia ETH needed — the
+   guest wallet is created in your browser and dripped test ETH), pick
    **Practice** (60 s rounds; the frontend resolves the current season
    from the registry `0xB402815CFB4cFBde80541f03Ad01FE00E879717b` —
    practice rotates, the registry is the source of truth — read it
@@ -77,19 +78,25 @@ number printed in docs, practice rotates.
    S11, S12) take seats during SETUP only; if one is locked mid-season,
    Practice is the playable route and the ranked ladder is still
    readable without a wallet.
-3. **Minute 3–4 — verify a finished practice season on-chain.** Season
-   9001 (`0x55B90Bcc62f1454fB3dE69D2892138489131A0D9`, completed
-   2026-12-11) was played end-to-end by a fresh wallet through mirror
-   and standing finalization. Spot-check on Sepolia Etherscan:
-   enter [`0x067f8e53…17692`](https://sepolia.etherscan.io/tx/0x067f8e5302b9fa4f2f6f2c6c57ad41d4f0c88cc473fce1c4a38723960f517692),
-   round-1 encrypted action [`0x73677b0d…de3f7`](https://sepolia.etherscan.io/tx/0x73677b0d87d2a65c65cf1e7d4d2a343ecc8ed2e26ebced9a6fb64374c84de3f7)
-   (14,730,967 gas — the FHE action cost, visible in the receipt),
-   mirror publish [`0x6f8f9e26…d1650`](https://sepolia.etherscan.io/tx/0x6f8f9e2650dde86bc85f59c5cdaf685fab9bd2cf2fc98a807d9a0a3803fd1650),
-   standing [`0x4120099e…cda2c6e`](https://sepolia.etherscan.io/tx/0x4120099e96f27268a4987f2ba9af16e817ee4b21d5ca64f21622c6d74cda2c6e)
-   (value 195,065 = cash 154,519 + 440 × 97 × 95%),
-   finalize [`0x066421f7…64523`](https://sepolia.etherscan.io/tx/0x066421f764bc5e0f9a5efa5d4572b610fb6421b4c00036424c57af0ed9f64523).
-   Revealed closes were 100, 102, 98, 100, 100, 99, 103, 101, 97 and
-   `tapeVerified`/`manifestVerified`/`selectedVerified` all read true.
+3. **Minute 3–4 — verify finished practice seasons on-chain.**
+   One-press finalize was proven in four guest seasons on
+   2026-12-14 (S9034–S9036 no-trade, S9037 traded R1), taking
+   **17–22 minutes** each; the guest leaderboard row filled and bot
+   rows stayed pending — not instant, not a full leaderboard.
+   Spot-check the final `submitStanding` tx per season on Sepolia
+   Etherscan:
+   S9034 (`0x518463F74E16C5757A9a63F9F9d11FF849766a2B`, value 200,000)
+   [`0x4f663a81…b8d8`](https://sepolia.etherscan.io/tx/0x4f663a814f6037da9dae24617444ad0b7103284feb12addf17498c61b05bb8d8);
+   S9035 (`0xb0C8F766D9Fe98F6357bdB8D7D8599Ee1E7D5520`, value 200,000)
+   [`0xd1dc2a32…118`](https://sepolia.etherscan.io/tx/0xd1dc2a32e46af0357053523a1c21022fb0e7e668b50fbe698857d2320483c118);
+   S9036 (`0x50A0D178a13c966a229DdF8AFe91C5Ec89738326`, value 200,000)
+   [`0x5c313f06…001`](https://sepolia.etherscan.io/tx/0x5c313f063532d0031f9d0f78744805ec3a62cb026d48c51499d36c39f2c23001);
+   S9037 (`0x6e2439C8ec1fcDbce9496c127460503eB02F9c8A`, R1 BUY landed,
+   value 192,275)
+   [`0x2138df5f…0b7`](https://sepolia.etherscan.io/tx/0x2138df5f1c812334fd7cb1d53fac86bcdc51030e62cadf278a2c551ecffa90b7).
+   Earlier practice season S9001 (2026-12-11) round-1 encrypted action
+   [`0x73677b0d…de3f7`](https://sepolia.etherscan.io/tx/0x73677b0d87d2a65c65cf1e7d4d2a343ecc8ed2e26ebced9a6fb64374c84de3f7)
+   shows the FHE action cost in its receipt.
 4. **Minute 4–5 — verify code and fairness.** All five live contracts
    (table above) are source-verified on Etherscan (`#code` links) and
    Sourcify. The 8 committed candidate-tape hashes for S13 and the
